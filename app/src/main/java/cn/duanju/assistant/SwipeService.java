@@ -1,6 +1,7 @@
 package cn.duanju.assistant;
 
 import android.accessibilityservice.AccessibilityService;
+import android.accessibilityservice.AccessibilityServiceInfo;
 import android.accessibilityservice.GestureDescription;
 import android.app.KeyguardManager;
 import android.content.BroadcastReceiver;
@@ -19,11 +20,14 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.os.SystemClock;
+import android.util.Log;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
 
 public final class SwipeService extends AccessibilityService {
+    private static final String TAG = "DuanjuAssistant";
     private static boolean connected;
     static boolean connected() { return connected; }
 
@@ -32,7 +36,14 @@ public final class SwipeService extends AccessibilityService {
     private Assistant state;
     private FloatingControl control;
     private boolean scheduled, inFlight;
-    private final Runnable check = this::checkScreen;
+    private final Runnable check = () -> {
+        try {
+            checkScreen();
+        } catch (RuntimeException error) {
+            Log.e(TAG, "check failed", error);
+            schedule(1000);
+        }
+    };
     private final Runnable expiry = () -> updateTimer(true);
     private final Runnable lock = this::lockIfHome;
     private long lockUntil;
@@ -58,6 +69,7 @@ public final class SwipeService extends AccessibilityService {
 
     @Override protected void onServiceConnected() {
         if (state != null) return;
+        Log.i(TAG, "service connected");
         state = new Assistant(this);
         control = new FloatingControl(this, () -> {
             if (playerWindow() != null) state.enable(!state.enabled());
@@ -69,6 +81,12 @@ public final class SwipeService extends AccessibilityService {
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(screen, filter, RECEIVER_NOT_EXPORTED);
         else registerReceiver(screen, filter);
         connected = true;
+        AccessibilityServiceInfo serviceInfo = getServiceInfo();
+        if (serviceInfo != null
+                && (serviceInfo.flags & AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS) == 0) {
+            serviceInfo.flags |= AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
+            setServiceInfo(serviceInfo);
+        }
         state.prefs.registerOnSharedPreferenceChangeListener(listener);
         updateTimer(false);
         schedule(0);
@@ -117,7 +135,10 @@ public final class SwipeService extends AccessibilityService {
         }
         AccessibilityNodeInfo root = playerWindow();
         if (root == null) {
+            // A paused or transitioning screen may deliver no further events.
+            // Keep a slow poll alive so the next hint is still noticed.
             stopChecking();
+            schedule(1000);
             return;
         }
         if (state.floating()) {
@@ -174,10 +195,68 @@ public final class SwipeService extends AccessibilityService {
             result = result.merge(Prompt.classify(node.getText(), x, y, size.x, size.y))
                     .merge(Prompt.classify(node.getContentDescription(), x, y, size.x, size.y));
         }
+        // Landscape ads host the hint outside the focused window's queryable tree,
+        // so fall back to a full subtree walk and the app's other visible windows.
+        if (result == Prompt.NONE) result = scanTree(root, size, 0, rect);
+        if (result == Prompt.NONE) result = scanOtherWindows(size, rect);
         return result;
     }
 
+    private Prompt scanTree(AccessibilityNodeInfo node, Point size, int depth, Rect scratch) {
+        if (node == null || depth > 40) return Prompt.NONE;
+        Prompt result = matchHint(node, size, scratch);
+        if (result == Prompt.NONE) result = matchLandscapePill(node, size, scratch);
+        for (int i = 0; i < node.getChildCount() && result != Prompt.COUNTDOWN; i++) {
+            result = result.merge(scanTree(node.getChild(i), size, depth + 1, scratch));
+        }
+        return result;
+    }
+
+    // This Hongguo build draws the landscape resume pill as an empty leaf view:
+    // visible bounds but no text or content description. Recognize the pill shape.
+    private Prompt matchLandscapePill(AccessibilityNodeInfo node, Point size, Rect rect) {
+        if (size.x <= size.y || node.getChildCount() > 0) return Prompt.NONE;
+        if (node.getText() != null || node.getContentDescription() != null) return Prompt.NONE;
+        if (!node.isVisibleToUser()) return Prompt.NONE;
+        node.getBoundsInScreen(rect);
+        int w = rect.width(), h = rect.height();
+        if (w < size.x * 0.12 || w > size.x * 0.32 || h < size.y * 0.035 || h > size.y * 0.16) {
+            return Prompt.NONE;
+        }
+        if (w < h * 2) return Prompt.NONE;
+        float cx = rect.centerX() / (float) size.x, cy = rect.centerY() / (float) size.y;
+        if (cx < 0.55f || cx > 0.90f || cy > 0.22f) return Prompt.NONE;
+        return Prompt.READY;
+    }
+
+    private Prompt scanOtherWindows(Point size, Rect scratch) {
+        Prompt result = Prompt.NONE;
+        for (AccessibilityWindowInfo window : getWindows()) {
+            AccessibilityNodeInfo root = window.getRoot();
+            if (root == null || !Assistant.TARGET.equals(String.valueOf(root.getPackageName()))) continue;
+            result = result.merge(scanTree(root, size, 0, scratch));
+            if (result == Prompt.COUNTDOWN) break;
+        }
+        return result;
+    }
+
+    private Prompt matchHint(AccessibilityNodeInfo node, Point size, Rect rect) {
+        if (node == null) return Prompt.NONE;
+        CharSequence text = node.getText(), description = node.getContentDescription();
+        boolean hints = (text != null && text.toString().contains(Prompt.SEARCH_TEXT))
+                || (description != null && description.toString().contains(Prompt.SEARCH_TEXT));
+        if (!hints) return Prompt.NONE;
+        node.getBoundsInScreen(rect);
+        if (rect.isEmpty() || !Assistant.TARGET.equals(String.valueOf(node.getPackageName()))) {
+            return Prompt.NONE;
+        }
+        int x = rect.centerX(), y = rect.centerY();
+        return Prompt.classify(text, x, y, size.x, size.y)
+                .merge(Prompt.classify(description, x, y, size.x, size.y));
+    }
+
     private void swipe(Point size) {
+        Log.i(TAG, "swipe dispatched");
         Path path = new Path();
         // Landscape ads place the live-room button in the center and a detail card below it.
         boolean landscape = size.x > size.y;
