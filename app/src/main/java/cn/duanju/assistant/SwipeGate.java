@@ -6,10 +6,16 @@ final class SwipeGate {
     private static final long MAX_SAMPLE_GAP_MS = 1500;
     private static final long CLEAR_MS = 3000;
     private static final long RETRY_MS = 1000;
+    // Hongguo ignores swipes until the ad timer is met. When the hint keeps
+    // showing after a completed swipe, re-arm and try again for a short while.
+    private static final long STUCK_AFTER_MS = 2000;
+    private static final int STUCK_TRIES_LIMIT = 6;
 
     private boolean consumed;
     private boolean retried;
     private long retryAt = -1;
+    private long consumedAt = -1;
+    private int stuckTries;
     private int window = -1;
     private int screenWidth, screenHeight;
     private long readySince = -1;
@@ -52,16 +58,28 @@ final class SwipeGate {
 
         if (prompt == Prompt.COUNTDOWN) {
             consumed = retried = false;
+            consumedAt = -1;
+            stuckTries = 0;
         } else if (prompt == Prompt.NONE) {
             if (clearSince < 0) clearSince = now;
-            if (now - clearSince >= CLEAR_MS) consumed = retried = false;
+            if (now - clearSince >= CLEAR_MS) {
+                consumed = retried = false;
+                consumedAt = -1;
+                stuckTries = 0;
+            }
         } else if (!consumed || retryAt >= 0) {
             if (readySince < 0) readySince = now;
             if (now - readySince >= CONFIRM_MS && now >= retryAt) {
                 consumed = true;
                 retryAt = -1;
+                consumedAt = now;
                 return true;
             }
+        } else if (consumedAt >= 0 && now - consumedAt >= STUCK_AFTER_MS && stuckTries < STUCK_TRIES_LIMIT) {
+            // The previous swipe changed nothing and the hint is still there: fire again.
+            stuckTries++;
+            consumedAt = now;
+            return true;
         }
         return false;
     }

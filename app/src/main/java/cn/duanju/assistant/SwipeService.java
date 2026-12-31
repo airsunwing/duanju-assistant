@@ -169,7 +169,7 @@ public final class SwipeService extends AccessibilityService {
             }
         }
         // Some players never send an event when the hint changes.
-        schedule(prompt == Prompt.NONE ? (state.floating() ? 500 : 1000) : 350);
+        schedule(prompt == Prompt.NONE ? 500 : 350);
     }
 
     @SuppressWarnings("deprecation")
