@@ -3,6 +3,12 @@ name: Android Release
 on:
   push:
     tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '要发布的已有标签，如 v0.2.1'
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -12,7 +18,7 @@ defaults:
     shell: bash
 
 concurrency:
-  group: android-release-${{ github.ref }}
+  group: android-release-${{ inputs.tag || github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -21,6 +27,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
 
       - uses: actions/setup-java@v4
         with:
@@ -50,9 +58,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           cp app/build/outputs/apk/release/app-release.apk hongguo-auto-play.apk
           sha256sum hongguo-auto-play.apk | tee SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" hongguo-auto-play.apk SHA256SUMS.txt \
-            --title "红果自动播放 $GITHUB_REF_NAME" \
+          gh release create "$TAG" hongguo-auto-play.apk SHA256SUMS.txt \
+            --title "红果自动播放 $TAG" \
             --generate-notes
