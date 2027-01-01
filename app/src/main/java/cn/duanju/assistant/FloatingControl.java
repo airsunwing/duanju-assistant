@@ -16,6 +16,7 @@ final class FloatingControl {
     private final WindowManager.LayoutParams layout;
     private final Button button;
     private final int slop, margin;
+    private final float density;
     private float startX, startY, fraction = 0.32f;
     private int originalY, maxY, width;
     private boolean dragged, left, attached, touching;
@@ -24,10 +25,10 @@ final class FloatingControl {
 
     FloatingControl(Context context, Runnable toggle) {
         manager = context.getSystemService(WindowManager.class);
-        float density = context.getResources().getDisplayMetrics().density;
+        density = context.getResources().getDisplayMetrics().density;
         slop = ViewConfiguration.get(context).getScaledTouchSlop();
         margin = Math.round(10 * density);
-        layout = new WindowManager.LayoutParams(Math.round(66 * density), Math.round(48 * density),
+        layout = new WindowManager.LayoutParams(Math.round(44 * density), Math.round(44 * density),
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
                 PixelFormat.TRANSLUCENT);
@@ -35,7 +36,7 @@ final class FloatingControl {
         layout.x = margin;
         button = new Button(context);
         button.setPadding(0, 0, 0, 0);
-        button.setTextSize(14);
+        button.setTextSize(13);
         button.setTextColor(0xFFFFFFFF);
         button.setOnClickListener(v -> toggle.run());
         button.setOnTouchListener((v, event) -> touch(event));
@@ -53,7 +54,7 @@ final class FloatingControl {
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(enabled ? 0xEE125CCB : 0xED253047);
         bg.setStroke(2, 0x99FFFFFF);
-        bg.setCornerRadius(layout.height / 2f);
+        bg.setCornerRadius(Math.round(10 * density));
         button.setBackground(bg);
         try {
             if (attached) manager.updateViewLayout(button, layout);
