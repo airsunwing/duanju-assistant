@@ -9,7 +9,7 @@ final class SwipeGate {
     // Hongguo ignores swipes until the ad timer is met. When the hint keeps
     // showing after a completed swipe, re-arm and try again for a short while.
     private static final long STUCK_AFTER_MS = 2000;
-    private static final int STUCK_TRIES_LIMIT = 6;
+    private static final int STUCK_TRIES_LIMIT = 12;
 
     private boolean consumed;
     private boolean retried;

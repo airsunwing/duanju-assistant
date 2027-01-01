@@ -36,6 +36,7 @@ public final class SwipeService extends AccessibilityService {
     private Assistant state;
     private FloatingControl control;
     private boolean scheduled, inFlight;
+    private long firstReadyAt = -1, lastReadyWarn = -1;
     private final Runnable check = () -> {
         try {
             checkScreen();
@@ -82,10 +83,18 @@ public final class SwipeService extends AccessibilityService {
         else registerReceiver(screen, filter);
         connected = true;
         AccessibilityServiceInfo serviceInfo = getServiceInfo();
-        if (serviceInfo != null
-                && (serviceInfo.flags & AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS) == 0) {
-            serviceInfo.flags |= AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
-            setServiceInfo(serviceInfo);
+        if (serviceInfo != null) {
+            boolean changed = false;
+            if ((serviceInfo.flags & AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS) == 0) {
+                serviceInfo.flags |= AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
+                changed = true;
+            }
+            if (serviceInfo.packageNames != null && serviceInfo.packageNames.length > 0) {
+                // Watch every app; the watch list filters inside the service.
+                serviceInfo.packageNames = null;
+                changed = true;
+            }
+            if (changed) setServiceInfo(serviceInfo);
         }
         state.prefs.registerOnSharedPreferenceChangeListener(listener);
         updateTimer(false);
@@ -93,7 +102,7 @@ public final class SwipeService extends AccessibilityService {
     }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {
-        if (Assistant.TARGET.equals(String.valueOf(event.getPackageName()))) schedule(80);
+        if (state.watches(String.valueOf(event.getPackageName()))) schedule(80);
     }
 
     @Override public void onConfigurationChanged(Configuration config) {
@@ -115,16 +124,35 @@ public final class SwipeService extends AccessibilityService {
 
     private AccessibilityNodeInfo playerWindow() {
         if (!unlocked()) return null;
-        AccessibilityNodeInfo root = getRootInActiveWindow();
-        if (root == null || !Assistant.TARGET.equals(String.valueOf(root.getPackageName()))) return null;
         Point size = screenSize();
+        // Live-preview interludes focus a narrow portrait window while a fullscreen
+        // player window still shows the hint, so pick the largest watched window
+        // that covers the screen instead of trusting the active window alone.
+        AccessibilityNodeInfo best = null;
+        int bestArea = 0;
         Rect bounds = new Rect();
-        root.getBoundsInScreen(bounds);
-        if (!SwipeGate.fullScreen(size.x, size.y, bounds.left, bounds.top, bounds.right, bounds.bottom)) {
-            if (state.enabled()) state.record("请将红果切回全屏");
+        boolean watchedButSmall = false;
+        for (AccessibilityWindowInfo window : getWindows()) {
+            AccessibilityNodeInfo root = window.getRoot();
+            if (root == null || !state.watches(String.valueOf(root.getPackageName()))) continue;
+            if (window.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+            root.getBoundsInScreen(bounds);
+            bounds.intersect(0, 0, size.x, size.y);
+            if (bounds.isEmpty()) continue;
+            int area = bounds.width() * bounds.height();
+            if (area > bestArea && SwipeGate.fullScreen(size.x, size.y,
+                    bounds.left, bounds.top, bounds.right, bounds.bottom)) {
+                bestArea = area;
+                best = root;
+            } else {
+                watchedButSmall = true;
+            }
+        }
+        if (best == null) {
+            if (watchedButSmall && state.enabled()) state.record("请将红果切回全屏");
             return null;
         }
-        return root;
+        return best;
     }
 
     private void checkScreen() {
@@ -156,6 +184,14 @@ public final class SwipeService extends AccessibilityService {
         Point size = screenSize();
         gate.viewport(size.x, size.y);
         Prompt prompt = readPrompt(root, size);
+        long now = SystemClock.elapsedRealtime();
+        if (prompt == Prompt.READY) {
+            if (firstReadyAt < 0) firstReadyAt = now;
+            else if (!inFlight && now - firstReadyAt > 8000 && now - lastReadyWarn > 5000) {
+                lastReadyWarn = now;
+                Log.i(TAG, "hint persists " + (now - firstReadyAt) / 1000 + "s win=" + root.getWindowId());
+            }
+        } else firstReadyAt = -1;
         if (prompt == Prompt.COUNTDOWN) state.record("已识别倒计时，等待上滑提示");
         if (!inFlight && gate.observe(prompt, root.getWindowId(), SystemClock.elapsedRealtime())) {
             AccessibilityNodeInfo current = playerWindow();
@@ -188,7 +224,7 @@ public final class SwipeService extends AccessibilityService {
         Prompt result = Prompt.NONE;
         Rect rect = new Rect();
         for (AccessibilityNodeInfo node : root.findAccessibilityNodeInfosByText(Prompt.SEARCH_TEXT)) {
-            if (!node.isVisibleToUser() || !Assistant.TARGET.equals(String.valueOf(node.getPackageName()))) continue;
+            if (!node.isVisibleToUser() || !state.watches(String.valueOf(node.getPackageName()))) continue;
             node.getBoundsInScreen(rect);
             if (rect.isEmpty()) continue;
             int x = rect.centerX(), y = rect.centerY();
@@ -215,6 +251,9 @@ public final class SwipeService extends AccessibilityService {
     // This Hongguo build draws the landscape resume pill as an empty leaf view:
     // visible bounds but no text or content description. Recognize the pill shape.
     private Prompt matchLandscapePill(AccessibilityNodeInfo node, Point size, Rect rect) {
+        // Shape heuristics proved reliable for this app only; other players draw
+        // empty decorative leaves everywhere and would false-fire.
+        if (!Assistant.TARGET.equals(String.valueOf(node.getPackageName()))) return Prompt.NONE;
         if (size.x <= size.y || node.getChildCount() > 0) return Prompt.NONE;
         if (node.getText() != null || node.getContentDescription() != null) return Prompt.NONE;
         if (!node.isVisibleToUser()) return Prompt.NONE;
@@ -233,7 +272,7 @@ public final class SwipeService extends AccessibilityService {
         Prompt result = Prompt.NONE;
         for (AccessibilityWindowInfo window : getWindows()) {
             AccessibilityNodeInfo root = window.getRoot();
-            if (root == null || !Assistant.TARGET.equals(String.valueOf(root.getPackageName()))) continue;
+            if (root == null || !state.watches(String.valueOf(root.getPackageName()))) continue;
             result = result.merge(scanTree(root, size, 0, scratch));
             if (result == Prompt.COUNTDOWN) break;
         }
@@ -251,8 +290,13 @@ public final class SwipeService extends AccessibilityService {
             return Prompt.NONE;
         }
         int x = rect.centerX(), y = rect.centerY();
-        return Prompt.classify(text, x, y, size.x, size.y)
+        Prompt result = Prompt.classify(text, x, y, size.x, size.y)
                 .merge(Prompt.classify(description, x, y, size.x, size.y));
+        if (result == Prompt.NONE) {
+            Log.i(TAG, "hint rejected at " + rect + " label="
+                    + (text != null && text.length() > 0 ? text : description));
+        }
+        return result;
     }
 
     private void swipe(Point size) {
@@ -313,7 +357,8 @@ public final class SwipeService extends AccessibilityService {
         if (Build.VERSION.SDK_INT < 28 || !unlocked() || state.enabled()) return;
         AccessibilityNodeInfo root = getRootInActiveWindow();
         String owner = root == null ? null : String.valueOf(root.getPackageName());
-        switch (SleepTimer.afterHome(SystemClock.elapsedRealtime(), lockUntil, launcher, owner)) {
+        switch (SleepTimer.afterHome(SystemClock.elapsedRealtime(), lockUntil, launcher, owner,
+                state.watches())) {
             case LOCK:
                 state.record(performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
                         ? "定时结束，已请求锁屏" : "已返回桌面，系统未执行锁屏");

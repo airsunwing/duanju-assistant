@@ -1,6 +1,7 @@
 package cn.duanju.assistant;
 
 import java.util.Locale;
+import java.util.Set;
 
 /** All deadlines use elapsedRealtime, including time spent asleep. */
 final class SleepTimer {
@@ -42,12 +43,13 @@ final class SleepTimer {
 
     enum LockDecision { WAIT, LOCK, CANCEL }
 
-    static LockDecision afterHome(long now, long until, String launcher, String foreground) {
+    static LockDecision afterHome(long now, long until, String launcher, String foreground,
+            Set<String> watched) {
         if (now > until || launcher == null || launcher.isEmpty() || "android".equals(launcher)
-                || Assistant.TARGET.equals(launcher)) return LockDecision.CANCEL;
+                || watched.contains(launcher)) return LockDecision.CANCEL;
         if (launcher.equals(foreground)) return LockDecision.LOCK;
-        // A transition may briefly leave the player or no active window in front.
-        if (foreground == null || Assistant.TARGET.equals(foreground)) return LockDecision.WAIT;
+        // A transition may briefly leave a watched player or no active window in front.
+        if (foreground == null || watched.contains(foreground)) return LockDecision.WAIT;
         return LockDecision.CANCEL;
     }
 }

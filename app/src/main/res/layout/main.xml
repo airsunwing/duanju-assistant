@@ -79,6 +79,13 @@
                     android:drawableEnd="@drawable/ic_arrow" android:padding="0dp" android:gravity="start|center_vertical"
                     android:textColor="@color/ink" android:textSize="17sp" android:textStyle="bold"/>
                 <View style="@style/Rule"/>
+                <LinearLayout android:id="@+id/watch" style="@style/Row" android:clickable="true" android:focusable="true"
+                    android:background="?android:attr/selectableItemBackground">
+                    <TextView style="@style/Grow" android:text="监控应用" android:drawableStart="@drawable/ic_app"
+                        android:drawablePadding="10dp"/>
+                    <TextView android:id="@+id/watch_label" style="@style/Body" android:layout_width="wrap_content"
+                        android:drawableEnd="@drawable/ic_arrow" android:drawablePadding="4dp"/>
+                </LinearLayout>
                 <LinearLayout android:id="@+id/checks" style="@style/Row" android:focusable="true" android:clickable="true"
                     android:background="?android:attr/selectableItemBackground">
                     <TextView style="@style/Grow" android:text="设备检查" android:drawableStart="@drawable/ic_pulse"
