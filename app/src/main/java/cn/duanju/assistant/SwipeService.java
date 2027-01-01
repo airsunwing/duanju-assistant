@@ -155,6 +155,7 @@ public final class SwipeService extends AccessibilityService {
         return best;
     }
 
+
     private void checkScreen() {
         scheduled = false;
         if (state.end() != 0 && state.remaining() == 0) {
@@ -248,15 +249,17 @@ public final class SwipeService extends AccessibilityService {
         return result;
     }
 
-    // This Hongguo build draws the landscape resume pill as an empty leaf view:
-    // visible bounds but no text or content description. Recognize the pill shape.
+    // Hongguo draws the landscape resume pill self-rendered: visible bounds but no
+    // text anywhere in its subtree (older builds: a bare leaf; live-card interludes
+    // add one small up-arrow icon child). Recognize the pill shape either way.
     private Prompt matchLandscapePill(AccessibilityNodeInfo node, Point size, Rect rect) {
         // Shape heuristics proved reliable for this app only; other players draw
         // empty decorative leaves everywhere and would false-fire.
         if (!Assistant.TARGET.equals(String.valueOf(node.getPackageName()))) return Prompt.NONE;
-        if (size.x <= size.y || node.getChildCount() > 0) return Prompt.NONE;
+        if (size.x <= size.y || node.getChildCount() > 2) return Prompt.NONE;
         if (node.getText() != null || node.getContentDescription() != null) return Prompt.NONE;
         if (!node.isVisibleToUser()) return Prompt.NONE;
+        if (containsLabel(node, 0)) return Prompt.NONE;
         node.getBoundsInScreen(rect);
         int w = rect.width(), h = rect.height();
         if (w < size.x * 0.12 || w > size.x * 0.32 || h < size.y * 0.035 || h > size.y * 0.16) {
@@ -266,6 +269,17 @@ public final class SwipeService extends AccessibilityService {
         float cx = rect.centerX() / (float) size.x, cy = rect.centerY() / (float) size.y;
         if (cx < 0.55f || cx > 0.90f || cy > 0.22f) return Prompt.NONE;
         return Prompt.READY;
+    }
+
+    private boolean containsLabel(AccessibilityNodeInfo node, int depth) {
+        if (depth > 6) return false;
+        CharSequence text = node.getText(), desc = node.getContentDescription();
+        if ((text != null && text.length() > 0) || (desc != null && desc.length() > 0)) return true;
+        for (int i = 0; i < node.getChildCount(); i++) {
+            AccessibilityNodeInfo child = node.getChild(i);
+            if (child != null && containsLabel(child, depth + 1)) return true;
+        }
+        return false;
     }
 
     private Prompt scanOtherWindows(Point size, Rect scratch) {
