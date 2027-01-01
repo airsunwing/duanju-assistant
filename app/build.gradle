@@ -18,9 +18,9 @@ android {
     signingConfigs {
         release {
             storeFile file('release.keystore')
-            storePassword providers.gradleProperty('RELEASE_STORE_PASSWORD').getOrElse('hgzidong2027')
-            keyAlias providers.gradleProperty('RELEASE_KEY_ALIAS').getOrElse('hongguo')
-            keyPassword providers.gradleProperty('RELEASE_KEY_PASSWORD').getOrElse('hgzidong2027')
+            storePassword providers.gradleProperty('RELEASE_STORE_PASSWORD').getOrElse('')
+            keyAlias providers.gradleProperty('RELEASE_KEY_ALIAS').getOrElse('')
+            keyPassword providers.gradleProperty('RELEASE_KEY_PASSWORD').getOrElse('')
         }
     }
 

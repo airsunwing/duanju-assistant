@@ -116,33 +116,9 @@ public final class MainActivity extends Activity {
         }
     }
 
-    /** Watched packages that are actually installed, in selection order. */
+    /** The watched app when it is installed. */
     private String[] installedWatched() {
-        java.util.List<String> ready = new java.util.ArrayList<>();
-        for (String pkg : state.watches()) if (installed(pkg)) ready.add(pkg);
-        return ready.toArray(new String[0]);
-    }
-
-    private void populateWatch() {
-        android.widget.LinearLayout list = findViewById(R.id.watch_list);
-        list.removeAllViews();
-        for (String[] preset : Assistant.PRESETS) {
-            final String name = preset[0], pkg = preset[1];
-            if (!installed(pkg)) continue;
-            android.view.View row = getLayoutInflater().inflate(R.layout.watch_item, list, false);
-            ((TextView) row.findViewById(R.id.watch_name)).setText(name);
-            Switch toggle = (Switch) row.findViewById(R.id.watch_switch);
-            toggle.setChecked(state.watches().contains(pkg));
-            toggle.setOnCheckedChangeListener((v, on) -> state.watch(pkg, on));
-            list.addView(row);
-        }
-        if (list.getChildCount() == 0) {
-            TextView empty = new TextView(this);
-            empty.setText("未检测到支持的短视频应用。安装红果、抖音或快手后回到这里即可勾选。");
-            empty.setTextSize(14);
-            empty.setTextColor(getColor(R.color.secondary));
-            list.addView(empty);
-        }
+        return installed(Assistant.TARGET) ? new String[]{Assistant.TARGET} : new String[0];
     }
 
     private void render() {
@@ -157,20 +133,18 @@ public final class MainActivity extends Activity {
         if (!authorized) {
             hero("需要无障碍权限", "授权后，助手可在红果出现继续观看提示时，替你上滑一次。", "去无障碍设置", this::openSettings);
         } else if (!connected) {
-            hero("服务尚未连接", "系统已授权。若一直未连接，请检查后台限制，或尝试重新开启服务。", "检查设备", this::checks);
+            hero("服务尚未连接", "系统已授权但服务没连上。常见是系统回收了后台：到系统设置→无障碍把本服务关一次再开，并把本应用的自启动打开、省电策略设为「无限制」。", "查看修复指引", this::checks);
         } else if (watchedPkgs.length == 0) {
-            hero("未找到监控的应用", "在下方「监控应用」列表勾选；列表只列已安装的支持对象。", "查看设备信息", this::checks);
+            hero("未安装红果短剧", "本应用只支持红果短剧。请先安装红果短剧。", "查看设备信息", this::checks);
         } else if (!state.enabled()) {
-            hero("已暂停", "开启后只对前台的监控应用生效，广告倒计时期间不会上滑。", "开启自动上滑", () -> state.enable(true));
+            hero("已暂停", "开启后只对红果短剧生效，广告倒计时期间不会上滑。", "开启自动上滑", () -> state.enable(true));
         } else {
-            hero("已开启", "保持亮屏、解锁并全屏播放。横竖屏都能识别继续提示，自动上滑一次。", "打开监控应用", this::openPlayer);
+            hero("已开启", "保持亮屏、解锁并全屏播放。横竖屏都能识别继续提示，自动上滑一次。", "打开红果短剧", this::openPlayer);
         }
         String result = !authorized ? "待授权" : !connected ? "未连接"
-                : watchedPkgs.length == 0 ? "未选应用" : "已监控 " + watchedPkgs.length + " 个";
+                : watchedPkgs.length == 0 ? "未安装红果" : "就绪";
         label(R.id.check_label).setText(result);
         label(R.id.check_label).setTextColor(getColor(ready && watchedPkgs.length > 0 ? R.color.good : R.color.bad));
-        label(R.id.watch_count).setText("已监控 " + watchedPkgs.length + " 个");
-        populateWatch();
         long time = state.prefs.getLong("time", 0);
         String when = time == 0 ? "" : "  " + (DateUtils.isToday(time)
                 ? DateFormat.getTimeInstance(DateFormat.SHORT) : DateFormat.getDateInstance(DateFormat.SHORT))
@@ -243,7 +217,7 @@ public final class MainActivity extends Activity {
 
     private void chooseMode() {
         Sheets sheet = new Sheets(this, "定时结束时");
-        sheet.note("到时会停止自动上滑。仅当被监控的应用仍在前台全屏时才返回桌面。其他情况、分屏或锁屏时不会操作。");
+        sheet.note("到时会停止自动上滑。仅当红果短剧仍在前台全屏时才返回桌面。其他情况、分屏或锁屏时不会操作。");
         sheet.note("返回桌面后，应用可能继续播放声音。手动暂停自动上滑会取消定时。");
         if (Build.VERSION.SDK_INT < 28) sheet.note("Android 9 及以上可选择自动锁屏。");
         else sheet.note("选择锁屏后，助手会先确认已到达系统桌面，再锁定手机。");
@@ -263,11 +237,11 @@ public final class MainActivity extends Activity {
         sheet.note(Build.BRAND + "  " + Build.MODEL + "  ·  Android " + Build.VERSION.RELEASE);
         sheet.check("无障碍权限", authorized, authorized ? "已授权" : "请在系统设置中开启");
         sheet.check("服务连接", connected, connected ? "已连接" : "尚未连接");
-        sheet.check("监控应用", watchedPkgs.length > 0, watchedPkgs.length == 0
-                ? "未勾选或未安装" : watchedPkgs.length + " 个已就绪");
+        sheet.check("红果短剧", watchedPkgs.length > 0, watchedPkgs.length == 0 ? "未安装" : "已安装");
         sheet.note("系统电池优化" + (exempt ? "已豁免" : "未豁免") + (power.isPowerSaveMode() ? "，省电模式已开启" : ""));
         sheet.note("授权时可在系统设置中搜索\n" + guide.accessibility + "，找到「" + getString(R.string.app_name) + "」。");
         sheet.note("若服务经常断开，请手动检查\n" + guide.battery + "。菜单名称随系统版本变化，运行正常时无需调整。");
+        sheet.note("断开后的恢复：在无障碍列表把本服务关一次再开；自启动打开；省电策略设为「无限制」。");
         sheet.button("管理无障碍权限", this::openSettings);
         sheet.button("应用信息与后台设置", () -> open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                 Uri.parse("package:" + getPackageName()))));
@@ -278,8 +252,7 @@ public final class MainActivity extends Activity {
     private void help() {
         Sheets sheet = new Sheets(this, "使用说明");
         sheet.note("1   在无障碍设置中启用「" + getString(R.string.app_name) + "」，返回这里打开自动上滑。");
-        sheet.note("2   打开监控的应用（红果、抖音、快手等），保持亮屏、解锁并全屏播放。助手会在竖屏底部或横屏右上角识别继续提示，不跳过广告。");
-        sheet.note("主页「监控应用」列表可直接开关每个应用，只对开启的应用生效。");
+        sheet.note("2   打开红果短剧，保持亮屏、解锁并全屏播放。助手会在竖屏底部或横屏右上角识别继续提示，不跳过广告。");
         sheet.note("3   可开启悬浮开关，拖动到屏幕边缘，轻点暂停或继续。暂停会取消定时。");
         sheet.note("4   先选择定时结束时的操作，再点时长开始。若系统关闭了服务，返回桌面或锁屏可能无法执行。");
         sheet.note("今日上滑只计已完成的手势，不代表播放集数。文字无法识别时请手动上滑。");
@@ -306,10 +279,9 @@ public final class MainActivity extends Activity {
     private void openSettings() { open(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
 
     private void openPlayer() {
-        Intent launch = watchedPkgs.length == 0 ? null
-                : getPackageManager().getLaunchIntentForPackage(watchedPkgs[0]);
+        Intent launch = getPackageManager().getLaunchIntentForPackage(Assistant.TARGET);
         if (launch != null) open(launch);
-        else toast("请先在「监控应用」勾选已安装的应用");
+        else toast("请先安装红果短剧");
     }
 
     private void open(Intent intent) {

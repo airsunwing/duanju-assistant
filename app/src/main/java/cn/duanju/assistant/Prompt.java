@@ -10,8 +10,12 @@ enum Prompt {
     private static final Pattern SPACES = Pattern.compile("[\\s\\p{Z}\\u200b]+");
     private static final Pattern WAIT = Pattern.compile(
             "[0-9０-９]*(?:秒|[sS])后可继续上滑(?:观看|播放|看)(?:短剧|剧集)?");
+    // Some countdown labels drop "可"; any digit-prefixed N-second countdown mentioning
+    // 上滑 is still a wait, never a ready hint.
+    private static final Pattern WAIT_LOOSE = Pattern.compile(
+            "[0-9０-９]+(?:秒|[sS])后.*上滑.*");
     private static final String[] AD_WORDS = {
-            "详情", "商品", "评论", "购物车", "直播", "红包", "奖励", "广告", "免流", "下载"};
+            "详情", "商品", "评论", "购物车", "直播", "红包", "奖励", "金币", "广告", "免流", "下载"};
     private static final String[] RESUME_WORDS = {
             "继续观看", "继续播放", "继续看", "接着看", "再看", "下一集", "下一个", "观看下", "看全片"};
 
@@ -24,6 +28,7 @@ enum Prompt {
         } else if (y < height * 0.80) return NONE;
         String text = SPACES.matcher(label).replaceAll("");
         if (WAIT.matcher(text).matches()) return COUNTDOWN;
+        if (WAIT_LOOSE.matcher(text).matches()) return COUNTDOWN;
         // Other players phrase the same hint differently; ad CTAs also say "swipe up"
         // but lead to a product page, so keep only resume phrasing.
         if (text.contains("上滑") || text.contains("向上滑")) {

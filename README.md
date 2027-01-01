@@ -1,12 +1,12 @@
 # 红果自动播放 · 短剧续播自动上滑工具（Android）
 
-**红果自动播放**是 [sunzhengya/duanju-assistant](https://github.com/sunzhengya/duanju-assistant)（MIT）的独立分支。广告播完后，竖屏底部或横屏右上角出现继续观看提示时，应用通过无障碍服务自动上滑一次；广告时长未满足被红果静默忽略时，每两秒自动重试。
+**红果自动播放**是 [sunzhengya/duanju-assistant](https://github.com/sunzhengya/duanju-assistant)（MIT）的独立分支，只支持红果短剧。广告播完后，竖屏底部或横屏右上角出现继续观看提示时，应用通过无障碍服务自动上滑一次；广告时长未满足被红果静默忽略时，每两秒自动重试，最长 60 秒。
 
-本分支额外支持：多应用监控（红果、抖音、快手、B站、小红书）、剧间直播卡与自绘胶囊变体的图形识别、广告滞留自动重试。
+本分支的改进：剧间直播卡与自绘胶囊变体的图形识别、广告滞留时的 60 秒重试预算、服务断开后的修复指引、推送标签自动构建发布。
 
-适用于 **Android 8.0 及以上**手机。使用时请保持屏幕亮起、手机解锁，并让被监控的应用在前台全屏播放。
+适用于 **Android 8.0 及以上**手机。使用时请保持屏幕亮起、手机解锁，并让红果短剧在前台全屏播放。
 
-*Hongguo Auto-Play: an MIT fork of duanju-assistant that auto-swipes the resume hint, now with multi-app monitoring and live-card variants.*
+*Hongguo Auto-Play: an MIT fork of duanju-assistant that auto-swipes the resume hint, with live-card variants and a 60 s stuck-hint retry budget.*
 
 ## 下载安装
 
@@ -20,13 +20,6 @@
 2. 在系统的已安装服务或已下载的应用中找到「红果自动播放」，阅读权限提示，确认后开启服务。
 3. 回到助手，开启「自动上滑」，点「打开红果短剧」。首次使用请在方便看屏幕时测试一轮。
 4. 在助手内关闭「自动上滑」即可暂停。要撤销授权，点「管理无障碍权限」，在系统设置中关闭服务。
-
-## 监控应用
-
-首页「监控应用」列表只列出已安装的支持对象，逐个开关，只对开启的应用生效：
-
-- **红果短剧**（完整支持：文字提示与自绘胶囊均可识别，含剧间直播卡变体）
-- **抖音 / 抖音极速版、快手 / 快手极速版、哔哩哔哩、小红书**（继续观看提示须以可访问文字出现才可识别）
 
 ## 看剧时的快捷操作
 
@@ -100,13 +93,11 @@ cd duanju-assistant
 
 ## 发布新版（维护者）
 
-将应用代码、资源或构建配置合入 `main` 即可发版。[Auto Tag](https://github.com/sunzhengya/duanju-assistant/actions/workflows/auto-tag.yml) 自动递增补丁号（如 `v0.1.0` → `v0.1.1`），为该提交创建标签并启动 [Android Release](https://github.com/sunzhengya/duanju-assistant/actions/workflows/release.yml)。只改文档、单元测试或工作流不会触发发布。
+1. 改 `gradle.properties` 里的 `releaseVersionCode`（递增）和 `releaseVersionName`（如 `0.2.2`）。
+2. 提交并推送 `main`，然后 `git tag -a v0.2.2 -m "..." && git push origin v0.2.2`。
+3. 推送标签后 [Android Release](https://github.com/airsunwing/duanju-assistant/actions/workflows/release.yml) 自动测试、签名构建并发布 Release（含 `hongguo-auto-play.apk` 与 `SHA256SUMS.txt`）。
 
-测试、构建和签名校验通过后，GitHub 会发布 APK、SHA-256 校验文件和更新说明。首页下载链接自动指向最新版。如果构建失败，标签会保留，可在 Actions 中重跑失败的任务。
-
-- 标签格式为 `v主版本.次版本.修订号`，必须高于最新正式版。工作流从标签生成 `versionName` 和 `versionCode`，无需手改 Gradle。后两段各为 0–999，不带前导零。
-- 在 `main` 上手动运行 **Auto Tag** 可演练版本计算、构建和临时签名，不会创建标签或 Release。
-- 正式签名使用 `android-release` 环境中的 `ANDROID_KEYSTORE_BASE64` 和 `ANDROID_KEYSTORE_PASSWORD`。保留原密钥的离线备份，切勿提交密钥或密码。
+签名密钥不入库，保存在仓库 Secrets：`ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`。本地构建时把同样的四个值写进 `~/.gradle/gradle.properties` 即可用 `./gradlew assembleRelease` 出签名包。
 
 ## 开源协议
 

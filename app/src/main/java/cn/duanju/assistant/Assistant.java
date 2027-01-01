@@ -18,16 +18,10 @@ final class Assistant {
     static final String DEADLINE = "deadline";
     static final String TARGETS = "targets";
 
-    // Short-video apps the assistant can watch. Detection stays strict everywhere;
-    // only the red app also gets the self-drawn pill shape fallback.
+    // Only the red app is supported: its continue hint is recognisable in both
+    // text and self-drawn pill forms.
     static final String[][] PRESETS = {
             {"红果短剧", "com.phoenix.read"},
-            {"抖音", "com.ss.android.ugc.aweme"},
-            {"抖音极速版", "com.ss.android.ugc.aweme.lite"},
-            {"快手", "com.smile.gifmaker"},
-            {"快手极速版", "com.kuaishou.nebula"},
-            {"哔哩哔哩", "tv.danmaku.bili"},
-            {"小红书", "com.xingin.xhs"},
     };
     static final String MODE = "mode";
     private static final String BOOT = "boot";
@@ -73,30 +67,10 @@ final class Assistant {
 
     void cancelTimer() { prefs.edit().remove(DEADLINE).apply(); }
 
-    private String watchRawCache;
-    private Set<String> watchCache;
+    /** The single watched package. */
+    Set<String> watches() { return java.util.Collections.singleton(TARGET); }
 
-    /** Packages to observe. Unset keeps the historical red-app-only behaviour. */
-    Set<String> watches() {
-        String raw = prefs.getString(TARGETS, null);
-        if (raw == null ? watchRawCache == null : raw.equals(watchRawCache)) {
-            if (watchCache != null) return watchCache;
-        }
-        Set<String> set = new LinkedHashSet<>();
-        if (raw == null) set.add(TARGET);
-        else for (String pkg : raw.split("\\|")) if (!pkg.isEmpty()) set.add(pkg);
-        watchRawCache = raw;
-        watchCache = set;
-        return set;
-    }
-
-    boolean watches(String pkg) { return pkg != null && watches().contains(pkg); }
-
-    void watch(String pkg, boolean on) {
-        Set<String> next = new LinkedHashSet<>(watches());
-        if (on) next.add(pkg); else next.remove(pkg);
-        prefs.edit().putString(TARGETS, String.join("|", next)).apply();
-    }
+    boolean watches(String pkg) { return TARGET.equals(pkg); }
 
     static String presetName(String pkg) {
         for (String[] preset : PRESETS) if (preset[1].equals(pkg)) return preset[0];

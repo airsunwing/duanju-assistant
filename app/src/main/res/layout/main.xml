@@ -42,17 +42,6 @@
             </LinearLayout>
 
             <LinearLayout style="@style/Card">
-                <LinearLayout style="@style/Row">
-                    <TextView style="@style/Grow" android:text="监控应用"/>
-                    <TextView android:id="@+id/watch_count" style="@style/Body" android:layout_width="wrap_content"
-                        android:textColor="@color/secondary"/>
-                </LinearLayout>
-                <View style="@style/Rule"/>
-                <LinearLayout android:id="@+id/watch_list" android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:orientation="vertical"/>
-            </LinearLayout>
-
-            <LinearLayout style="@style/Card">
                 <Switch android:id="@+id/floating" style="@style/Toggle" android:drawableStart="@drawable/ic_overlay"
                     android:drawablePadding="10dp" android:text="悬浮开关"/>
                 <View style="@style/Rule"/>

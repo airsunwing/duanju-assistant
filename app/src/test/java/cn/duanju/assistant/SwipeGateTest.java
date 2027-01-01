@@ -40,7 +40,7 @@ public class SwipeGateTest {
         assertEquals(NONE, classify("上滑继续观看剧集", 200, 132, 2670, 1200));
         assertEquals(NONE, classify("上滑继续观看剧集", 2000, 980, 2670, 1200));
         assertEquals(NONE, classify("上滑继续观看剧集", 2700, 132, 2670, 1200));
-        assertEquals(NONE, classify("上滑继续观看", 2006, 132, 2670, 1200));
+        assertEquals(READY, classify("上滑继续观看", 2006, 132, 2670, 1200));
         assertEquals(NONE, classify("上滑继续观看剧集领金币", 2006, 132, 2670, 1200));
     }
 
@@ -73,7 +73,13 @@ public class SwipeGateTest {
         assertEquals(READY, hint);
         assertFalse(gate.observe(hint, 1, 8000));
         assertTrue(gate.observe(hint, 1, 8350));
-        for (int i = 1; i <= 60; i++) assertFalse(gate.observe(hint, 1, 8350 + i * 500));
+        // Stuck hint retries every 2 s while it stays, capped by a 60 s budget.
+        for (int i = 1; i <= 130; i++) {
+            long t = 8350 + i * 500;
+            boolean fired = gate.observe(hint, 1, t);
+            if (t <= 70350) assertEquals(t >= 10350 && (t - 10350) % 2000 == 0, fired);
+            else assertFalse(fired);
+        }
     }
 
     @Test public void rejectsUnrelatedLabelsAndPositions() {
@@ -82,7 +88,7 @@ public class SwipeGateTest {
         assertEquals(NONE, classify("上滑继续观看短剧", 600, 2800, 1200, 2670));
         assertEquals(NONE, classify("广告", 600, 2510, 1200, 2670));
         assertEquals(NONE, classify("查看详情", 600, 2510, 1200, 2670));
-        assertEquals(NONE, classify("7秒后上滑继续观看短剧", 600, 2510, 1200, 2670));
+        assertEquals(COUNTDOWN, classify("7秒后上滑继续观看短剧", 600, 2510, 1200, 2670));
         assertEquals(READY, classify(" 上滑 继续\n观看短剧 ", 600, 2510, 1200, 2670));
         assertEquals(COUNTDOWN, classify("７ 秒后可继续上滑观看短剧", 600, 2510, 1200, 2670));
     }
@@ -112,7 +118,9 @@ public class SwipeGateTest {
         gate.interrupt();
         assertFalse(gate.observe(NONE, 1, 1000));
         assertFalse(gate.observe(READY, 1, 2000));
-        assertFalse(gate.observe(READY, 1, 2400));
+        // The consumed swipe's hint is still there 2 s later: retry once, then the
+        // NONE streak below clears it and the next hint needs a fresh confirmation.
+        assertTrue(gate.observe(READY, 1, 2400));
         for (int i = 3; i <= 6; i++) assertFalse(gate.observe(NONE, 1, i * 1000));
         assertFalse(gate.observe(READY, 1, 7000));
         assertTrue(gate.observe(READY, 1, 7350));
@@ -131,7 +139,7 @@ public class SwipeGateTest {
         assertEquals(COUNTDOWN, classify("０ 秒后可继续上滑播放短剧", 240, 820, 480, 1000));
         assertEquals(NONE, classify("上滑继续播放短剧", 240, 799, 480, 1000));
         assertEquals(NONE, classify("上滑继续播放短剧并领取奖励", 240, 880, 480, 1000));
-        assertEquals(NONE, classify("上滑继续播放", 240, 880, 480, 1000));
+        assertEquals(READY, classify("上滑继续播放", 240, 880, 480, 1000));
     }
 
     private void refuseFirstGesture() {
@@ -146,7 +154,9 @@ public class SwipeGateTest {
         assertFalse(gate.observe(READY, 1, 1050));
         assertTrue(gate.observe(READY, 1, 1400));
         assertFalse(gate.rejected(1400));
-        for (int i = 5; i <= 40; i++) assertFalse(gate.observe(READY, 1, i * 350));
+        assertFalse(gate.observe(READY, 1, 3150));
+        assertTrue(gate.observe(READY, 1, 3500));
+        assertFalse(gate.observe(READY, 1, 3850));
     }
 
     @Test public void retryStillRequiresTwoFreshSamples() {

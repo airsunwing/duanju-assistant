@@ -2,5 +2,5 @@
     <string name="app_name">红果自动播放</string>
     <string name="app_label">@string/app_name</string>
     <string name="tile_label">自动上滑</string>
-    <string name="service_description">识别红果短剧（及已勾选的抖音、快手等短视频应用）出现继续观看提示时自动上滑一次。竖屏底部与横屏右上角均可识别，不点击广告、不截屏、不联网。可选悬浮按钮和定时返回桌面、锁屏。</string>
+    <string name="service_description">只在红果短剧前台识别竖屏底部或横屏右上角的继续提示并上滑一次。可选悬浮按钮和定时返回桌面、锁屏。不点击广告、不截屏、不联网。</string>
 </resources>

@@ -2,22 +2,23 @@ package cn.duanju.assistant;
 
 import org.junit.Test;
 import static cn.duanju.assistant.SleepTimer.*;
+import static java.util.Collections.singleton;
 import static cn.duanju.assistant.SleepTimer.Mode.*;
 import static org.junit.Assert.*;
 
 public class SleepTimerTest {
     @Test public void lockWaitsForHomeAndStopsWhenAnotherAppOpens() {
-        assertEquals(LockDecision.WAIT, afterHome(450, 1500, "home", Assistant.TARGET));
-        assertEquals(LockDecision.WAIT, afterHome(600, 1500, "home", null));
-        assertEquals(LockDecision.CANCEL, afterHome(750, 1500, "home", "messaging"));
-        assertEquals(LockDecision.LOCK, afterHome(750, 1500, "home", "home"));
+        assertEquals(LockDecision.WAIT, afterHome(450, 1500, "home", Assistant.TARGET, singleton(Assistant.TARGET)));
+        assertEquals(LockDecision.WAIT, afterHome(600, 1500, "home", null, singleton(Assistant.TARGET)));
+        assertEquals(LockDecision.CANCEL, afterHome(750, 1500, "home", "messaging", singleton(Assistant.TARGET)));
+        assertEquals(LockDecision.LOCK, afterHome(750, 1500, "home", "home", singleton(Assistant.TARGET)));
     }
 
     @Test public void neverLocksAnUnresolvedOrStaleLauncher() {
-        assertEquals(LockDecision.CANCEL, afterHome(450, 1500, null, null));
-        assertEquals(LockDecision.CANCEL, afterHome(450, 1500, "android", "android"));
-        assertEquals(LockDecision.CANCEL, afterHome(1501, 1500, "home", "home"));
-        assertEquals(LockDecision.CANCEL, afterHome(450, 1500, Assistant.TARGET, Assistant.TARGET));
+        assertEquals(LockDecision.CANCEL, afterHome(450, 1500, null, null, singleton(Assistant.TARGET)));
+        assertEquals(LockDecision.CANCEL, afterHome(450, 1500, "android", "android", singleton(Assistant.TARGET)));
+        assertEquals(LockDecision.CANCEL, afterHome(1501, 1500, "home", "home", singleton(Assistant.TARGET)));
+        assertEquals(LockDecision.CANCEL, afterHome(450, 1500, Assistant.TARGET, Assistant.TARGET, singleton(Assistant.TARGET)));
     }
 
     @Test public void remainingRoundsUpWithoutEndingEarly() {
