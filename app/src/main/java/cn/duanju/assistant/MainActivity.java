@@ -68,7 +68,6 @@ public final class MainActivity extends Activity {
         });
         findViewById(R.id.settings).setOnClickListener(v -> openSettings());
         findViewById(R.id.checks).setOnClickListener(v -> checks());
-        findViewById(R.id.watch).setOnClickListener(v -> watchSheet());
         findViewById(R.id.help).setOnClickListener(v -> help());
         findViewById(R.id.tile).setOnClickListener(v -> tileGuide());
         findViewById(R.id.mode).setOnClickListener(v -> chooseMode());
@@ -124,22 +123,26 @@ public final class MainActivity extends Activity {
         return ready.toArray(new String[0]);
     }
 
-    private void watchSheet() {
-        Sheets sheet = new Sheets(this, "监控应用");
-        sheet.note("只对勾选的应用生效：全屏播放且出现继续观看提示时自动上滑一次。");
-        boolean anyInstalled = false;
+    private void populateWatch() {
+        android.widget.LinearLayout list = findViewById(R.id.watch_list);
+        list.removeAllViews();
         for (String[] preset : Assistant.PRESETS) {
             final String name = preset[0], pkg = preset[1];
             if (!installed(pkg)) continue;
-            anyInstalled = true;
-            sheet.button(name + (state.watches().contains(pkg) ? "   ✓" : ""), () -> {
-                state.watch(pkg, !state.watches().contains(pkg));
-                watchSheet();
-            });
+            android.view.View row = getLayoutInflater().inflate(R.layout.watch_item, list, false);
+            ((TextView) row.findViewById(R.id.watch_name)).setText(name);
+            Switch toggle = (Switch) row.findViewById(R.id.watch_switch);
+            toggle.setChecked(state.watches().contains(pkg));
+            toggle.setOnCheckedChangeListener((v, on) -> state.watch(pkg, on));
+            list.addView(row);
         }
-        if (!anyInstalled) sheet.note("没有检测到支持的短视频应用，请先安装后重新打开本页。");
-        sheet.note("「红果短剧」还支持自绘胶囊的图形识别；其他应用需要提示以文字显示。");
-        sheet.show();
+        if (list.getChildCount() == 0) {
+            TextView empty = new TextView(this);
+            empty.setText("未检测到支持的短视频应用。安装红果、抖音或快手后回到这里即可勾选。");
+            empty.setTextSize(14);
+            empty.setTextColor(getColor(R.color.secondary));
+            list.addView(empty);
+        }
     }
 
     private void render() {
@@ -156,7 +159,7 @@ public final class MainActivity extends Activity {
         } else if (!connected) {
             hero("服务尚未连接", "系统已授权。若一直未连接，请检查后台限制，或尝试重新开启服务。", "检查设备", this::checks);
         } else if (watchedPkgs.length == 0) {
-            hero("未找到监控的应用", "请先在「监控应用」勾选已安装的短视频应用。", "选择监控应用", this::watchSheet);
+            hero("未找到监控的应用", "在下方「监控应用」列表勾选；列表只列已安装的支持对象。", "查看设备信息", this::checks);
         } else if (!state.enabled()) {
             hero("已暂停", "开启后只对前台的监控应用生效，广告倒计时期间不会上滑。", "开启自动上滑", () -> state.enable(true));
         } else {
@@ -166,8 +169,8 @@ public final class MainActivity extends Activity {
                 : watchedPkgs.length == 0 ? "未选应用" : "已监控 " + watchedPkgs.length + " 个";
         label(R.id.check_label).setText(result);
         label(R.id.check_label).setTextColor(getColor(ready && watchedPkgs.length > 0 ? R.color.good : R.color.bad));
-        label(R.id.watch_label).setText(watchedPkgs.length == 0 ? "未选择"
-                : Assistant.presetName(watchedPkgs[0]) + (watchedPkgs.length > 1 ? " 等 " + watchedPkgs.length + " 个" : ""));
+        label(R.id.watch_count).setText("已监控 " + watchedPkgs.length + " 个");
+        populateWatch();
         long time = state.prefs.getLong("time", 0);
         String when = time == 0 ? "" : "  " + (DateUtils.isToday(time)
                 ? DateFormat.getTimeInstance(DateFormat.SHORT) : DateFormat.getDateInstance(DateFormat.SHORT))
@@ -263,7 +266,7 @@ public final class MainActivity extends Activity {
         sheet.check("监控应用", watchedPkgs.length > 0, watchedPkgs.length == 0
                 ? "未勾选或未安装" : watchedPkgs.length + " 个已就绪");
         sheet.note("系统电池优化" + (exempt ? "已豁免" : "未豁免") + (power.isPowerSaveMode() ? "，省电模式已开启" : ""));
-        sheet.note("授权时可在系统设置中搜索\n" + guide.accessibility + "，找到「短剧助手」。");
+        sheet.note("授权时可在系统设置中搜索\n" + guide.accessibility + "，找到「" + getString(R.string.app_name) + "」。");
         sheet.note("若服务经常断开，请手动检查\n" + guide.battery + "。菜单名称随系统版本变化，运行正常时无需调整。");
         sheet.button("管理无障碍权限", this::openSettings);
         sheet.button("应用信息与后台设置", () -> open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
@@ -274,9 +277,9 @@ public final class MainActivity extends Activity {
 
     private void help() {
         Sheets sheet = new Sheets(this, "使用说明");
-        sheet.note("1   在无障碍设置中启用短剧助手，返回这里打开自动上滑。");
+        sheet.note("1   在无障碍设置中启用「" + getString(R.string.app_name) + "」，返回这里打开自动上滑。");
         sheet.note("2   打开监控的应用（红果、抖音、快手等），保持亮屏、解锁并全屏播放。助手会在竖屏底部或横屏右上角识别继续提示，不跳过广告。");
-        sheet.note("勾选监控应用在「设备检查」上方的「监控应用」里完成，只对勾选的应用生效。");
+        sheet.note("主页「监控应用」列表可直接开关每个应用，只对开启的应用生效。");
         sheet.note("3   可开启悬浮开关，拖动到屏幕边缘，轻点暂停或继续。暂停会取消定时。");
         sheet.note("4   先选择定时结束时的操作，再点时长开始。若系统关闭了服务，返回桌面或锁屏可能无法执行。");
         sheet.note("今日上滑只计已完成的手势，不代表播放集数。文字无法识别时请手动上滑。");

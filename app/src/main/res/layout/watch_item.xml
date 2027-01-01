@@ -1,0 +1,6 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/Row">
+    <TextView android:id="@+id/watch_name" style="@style/Grow" android:textSize="17sp"/>
+    <Switch android:id="@+id/watch_switch" style="@style/Toggle" android:layout_width="wrap_content"
+        android:minWidth="64dp"/>
+</LinearLayout>

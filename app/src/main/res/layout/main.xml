@@ -43,6 +43,25 @@
 
             <LinearLayout style="@style/Card">
                 <LinearLayout style="@style/Row">
+                    <TextView style="@style/Grow" android:text="监控应用"/>
+                    <TextView android:id="@+id/watch_count" style="@style/Body" android:layout_width="wrap_content"
+                        android:textColor="@color/secondary"/>
+                </LinearLayout>
+                <View style="@style/Rule"/>
+                <LinearLayout android:id="@+id/watch_list" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:orientation="vertical"/>
+            </LinearLayout>
+
+            <LinearLayout style="@style/Card">
+                <Switch android:id="@+id/floating" style="@style/Toggle" android:drawableStart="@drawable/ic_overlay"
+                    android:drawablePadding="10dp" android:text="悬浮开关"/>
+                <View style="@style/Rule"/>
+                <Button android:id="@+id/tile" style="@style/Link" android:text="下拉快捷开关"
+                    android:layout_width="match_parent" android:drawableStart="@drawable/ic_tiles" android:drawablePadding="10dp"
+                    android:drawableEnd="@drawable/ic_arrow" android:padding="0dp" android:gravity="start|center_vertical"
+                    android:textColor="@color/ink" android:textSize="17sp" android:textStyle="bold"/>
+                <View style="@style/Rule"/>
+                <LinearLayout style="@style/Row">
                     <TextView style="@style/Grow" android:text="睡眠定时器" android:drawableStart="@drawable/ic_moon"
                         android:drawablePadding="10dp"/>
                     <Button android:id="@+id/custom" style="@style/Link" android:text="自定义"/>
@@ -71,21 +90,6 @@
             </LinearLayout>
 
             <LinearLayout style="@style/Card">
-                <Switch android:id="@+id/floating" style="@style/Toggle" android:drawableStart="@drawable/ic_overlay"
-                    android:drawablePadding="10dp" android:text="悬浮开关"/>
-                <View style="@style/Rule"/>
-                <Button android:id="@+id/tile" style="@style/Link" android:text="下拉快捷开关"
-                    android:layout_width="match_parent" android:drawableStart="@drawable/ic_tiles" android:drawablePadding="10dp"
-                    android:drawableEnd="@drawable/ic_arrow" android:padding="0dp" android:gravity="start|center_vertical"
-                    android:textColor="@color/ink" android:textSize="17sp" android:textStyle="bold"/>
-                <View style="@style/Rule"/>
-                <LinearLayout android:id="@+id/watch" style="@style/Row" android:clickable="true" android:focusable="true"
-                    android:background="?android:attr/selectableItemBackground">
-                    <TextView style="@style/Grow" android:text="监控应用" android:drawableStart="@drawable/ic_app"
-                        android:drawablePadding="10dp"/>
-                    <TextView android:id="@+id/watch_label" style="@style/Body" android:layout_width="wrap_content"
-                        android:drawableEnd="@drawable/ic_arrow" android:drawablePadding="4dp"/>
-                </LinearLayout>
                 <LinearLayout android:id="@+id/checks" style="@style/Row" android:focusable="true" android:clickable="true"
                     android:background="?android:attr/selectableItemBackground">
                     <TextView style="@style/Grow" android:text="设备检查" android:drawableStart="@drawable/ic_pulse"
@@ -93,11 +97,13 @@
                     <TextView android:id="@+id/check_label" style="@style/Body" android:layout_width="wrap_content"
                         android:drawableEnd="@drawable/ic_arrow" android:drawablePadding="4dp"/>
                 </LinearLayout>
+                <View style="@style/Rule"/>
+                <Button android:id="@+id/settings" style="@style/Link" android:layout_gravity="center_horizontal"
+                    android:text="管理无障碍权限"/>
             </LinearLayout>
+
             <TextView style="@style/Body" android:gravity="center" android:textSize="13sp" android:layout_marginTop="18dp"
                 android:text="仅在本机识别提示 · 不联网 · 不截屏"/>
-            <Button android:id="@+id/settings" style="@style/Link" android:layout_gravity="center_horizontal"
-                android:text="管理无障碍权限"/>
         </LinearLayout>
     </ScrollView>
 </FrameLayout>
