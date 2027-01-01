@@ -1,23 +1,32 @@
-# 短剧助手 · 红果短剧自动上滑工具（Android）
+# 红果自动播放 · 短剧续播自动上滑工具（Android）
 
-**短剧助手**是一款为红果短剧听剧用户设计的第三方安卓应用。广告播完后，竖屏底部或横屏右上角出现继续观看提示时，助手会通过无障碍服务自动上滑一次。
+**红果自动播放**是 [sunzhengya/duanju-assistant](https://github.com/sunzhengya/duanju-assistant)（MIT）的独立分支。广告播完后，竖屏底部或横屏右上角出现继续观看提示时，应用通过无障碍服务自动上滑一次；广告时长未满足被红果静默忽略时，每两秒自动重试。
 
-适用于 **Android 8.0 及以上**手机。使用时请保持屏幕亮起、手机解锁，并让红果短剧在前台全屏播放。
+本分支额外支持：多应用监控（红果、抖音、快手、B站、小红书）、剧间直播卡与自绘胶囊变体的图形识别、广告滞留自动重试。
 
-*Duanju Assistant is an unofficial Android accessibility app for Hongguo Duanju. It swipes up once when the prompt to resume playback appears after an ad.*
+适用于 **Android 8.0 及以上**手机。使用时请保持屏幕亮起、手机解锁，并让被监控的应用在前台全屏播放。
+
+*Hongguo Auto-Play: an MIT fork of duanju-assistant that auto-swipes the resume hint, now with multi-app monitoring and live-card variants.*
 
 ## 下载安装
 
-**[下载最新版 APK](https://github.com/sunzhengya/duanju-assistant/releases/latest/download/duanju-assistant.apk)** · [更新说明与校验信息](https://github.com/sunzhengya/duanju-assistant/releases/latest) · [从源码构建](#从源码构建-apk)
+**[下载最新版 APK](https://github.com/airsunwing/duanju-assistant/releases/latest/download/hongguo-auto-play.apk)** · [更新说明与校验信息](https://github.com/airsunwing/duanju-assistant/releases/latest) · [从源码构建](#从源码构建-apk)
 
-在安卓手机上打开下载的 `.apk` 文件，按系统提示安装。如果之前安装过使用正式包名的旧调试版，因签名不同无法覆盖安装，请先卸载旧版短剧助手。卸载会清除本地设置，安装后需要重新授权。
+在安卓手机上打开下载的 `.apk` 文件，按系统提示安装。如果之前安装过使用正式包名的旧调试版，因签名不同无法覆盖安装，请先卸载旧版红果自动播放。卸载会清除本地设置，安装后需要重新授权。
 
 ## 如何开启红果短剧自动上滑
 
-1. 打开「短剧助手」，点「去无障碍设置」。
-2. 在系统的已安装服务或已下载的应用中找到「短剧助手」，阅读权限提示，确认后开启服务。
+1. 打开「红果自动播放」，点「去无障碍设置」。
+2. 在系统的已安装服务或已下载的应用中找到「红果自动播放」，阅读权限提示，确认后开启服务。
 3. 回到助手，开启「自动上滑」，点「打开红果短剧」。首次使用请在方便看屏幕时测试一轮。
 4. 在助手内关闭「自动上滑」即可暂停。要撤销授权，点「管理无障碍权限」，在系统设置中关闭服务。
+
+## 监控应用
+
+首页「监控应用」列表只列出已安装的支持对象，逐个开关，只对开启的应用生效：
+
+- **红果短剧**（完整支持：文字提示与自绘胶囊均可识别，含剧间直播卡变体）
+- **抖音 / 抖音极速版、快手 / 快手极速版、哔哩哔哩、小红书**（继续观看提示须以可访问文字出现才可识别）
 
 ## 看剧时的快捷操作
 
@@ -87,7 +96,7 @@ cd duanju-assistant
 ./gradlew testDebugUnitTest assembleDebug
 ```
 
-调试包位于 `app/build/outputs/apk/debug/app-debug.apk`。「短剧助手体验版」使用独立包名 `cn.duanju.assistant.preview`，可与正式版共存。请只启用其中一个版本的无障碍服务，避免重复滑动。测试使用提示文字和相对位置，不包含截图或广告素材。真机验证还需在安装红果的手机上进行。
+调试包位于 `app/build/outputs/apk/debug/app-debug.apk`。「红果自动播放体验版」使用独立包名 `cn.duanju.assistant.preview`，可与正式版共存。请只启用其中一个版本的无障碍服务，避免重复滑动。测试使用提示文字和相对位置，不包含截图或广告素材。真机验证还需在安装红果的手机上进行。
 
 ## 发布新版（维护者）
 
@@ -101,4 +110,4 @@ cd duanju-assistant
 
 ## 开源协议
 
-短剧助手采用 [MIT 许可证](LICENSE)。允许使用、修改、分发和商用，请保留版权声明和许可声明。
+红果自动播放采用 [MIT 许可证](LICENSE)。允许使用、修改、分发和商用，请保留版权声明和许可声明。
